@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
-<title>GED RLA Tutor</title>
+<title>SHSAT Tutor</title>
 <style>
   :root {
     --bg: #0b1437;
@@ -285,7 +285,9 @@
     display: flex;
     gap: 8px;
     justify-content: flex-end;
+    align-items: center;
     padding: 6px 0;
+    flex-wrap: wrap;
   }
   .toolbar button {
     background: transparent;
@@ -303,6 +305,38 @@
   .toolbar button.danger:hover {
     color: var(--danger);
     border-color: var(--danger);
+  }
+  .personality-select {
+    background: var(--panel);
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 5px 8px;
+    font-size: 0.82rem;
+    cursor: pointer;
+    font-family: inherit;
+    outline: none;
+  }
+  .personality-select:hover,
+  .personality-select:focus {
+    border-color: var(--accent);
+  }
+  .personality-picker {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+    margin-top: 4px;
+  }
+  .personality-picker label {
+    color: var(--muted);
+    font-size: 0.85rem;
+  }
+  .personality-picker .personality-select {
+    min-width: 220px;
+    text-align: center;
+    padding: 8px 12px;
+    font-size: 0.95rem;
   }
 
   .delete-model-btn {
@@ -493,8 +527,8 @@
 <body>
 <div class="app">
   <header>
-    <h1>GED RLA Tutor</h1>
-    <p>Practice Reading, Language, &amp; Extended Response — runs entirely in your browser</p>
+    <h1>📚 SHSAT Tutor ✨</h1>
+    <p>Practice Reading, Revising/Editing, &amp; Math — runs entirely in your browser 🔒</p>
   </header>
 
   <div id="welcome" class="welcome">
@@ -510,8 +544,17 @@
       </div>
     </div>
 
-    <h2>Hi! I'm your GED Reading &amp; Language Arts tutor.</h2>
-    <p>I can help you practice reading comprehension, grammar, and the extended response essay. We'll work one step at a time, and I'll ask questions to help you build confidence.</p>
+    <h2>👋 Hi! I'm your SHSAT tutor.</h2>
+    <p>I can help you practice reading comprehension 📖, revising &amp; editing ✏️, and math 🔢. We'll work one step at a time, and I'll ask questions to help you build confidence. 💪</p>
+
+    <div class="personality-picker">
+      <label for="personalitySelect">🎭 Pick your coaching style:</label>
+      <select id="personalitySelect" class="personality-select">
+        <option value="tutor">📚 Patient Tutor (default)</option>
+        <option value="sergeant">🪖 Drill Sergeant</option>
+        <option value="coach">🌟 Motivational Coach</option>
+      </select>
+    </div>
     <div id="setupNote" class="note">
       <strong>One-time setup:</strong> The first time you start, your will need to download the LLM Model, it takes about 2 GB (Google's Gemma 4 E2B model) so the AI can run privately on your device. After that, it should only take a few seconds to load each time.
       <div id="fallbackPrompt" class="fallback-prompt">
@@ -529,11 +572,11 @@
       </ul>
       <div class="warn-actions">
         <button id="tryAnywayBtn" class="btn-try-anyway">Try Gemma 4 Anyway</button>
-        <a id="tryLlamaBtn" href="ged-rla-tutor-llama.html" class="btn-try-llama" download>⬇ Try Llama (CPU, any browser)</a>
+        <a id="tryLlamaBtn" href="shsat-tutor-llama.html" class="btn-try-llama" download>⬇ Try Llama (CPU, any browser)</a>
       </div>
     </div>
 
-    <button id="startBtn" class="start-btn hidden">Start Tutor</button>
+    <button id="startBtn" class="start-btn hidden">🚀 Start Tutor</button>
     <button id="deleteModelBtn" class="delete-model-btn hidden">Delete cached model</button>
     
     <div id="progressWrap" class="progress-wrap hidden">
@@ -547,13 +590,18 @@
 
   <div id="chat" class="chat hidden">
     <div class="toolbar">
-      <button id="deleteModelBtnChat" class="danger" title="Delete cached model from browser storage">Delete model</button>
-      <button id="resetBtn" title="Start a new conversation">Reset chat</button>
+      <select id="personalitySelectChat" class="personality-select" title="Switch coaching style (resets chat)">
+        <option value="tutor">📚 Patient Tutor</option>
+        <option value="sergeant">🪖 Drill Sergeant</option>
+        <option value="coach">🌟 Motivational Coach</option>
+      </select>
+      <button id="deleteModelBtnChat" class="danger" title="Delete cached model from browser storage">🗑️ Delete model</button>
+      <button id="resetBtn" title="Start a new conversation">🔄 Reset chat</button>
     </div>
     <div id="messages" class="messages"></div>
     <div class="composer">
-      <textarea id="input" placeholder="Type your question or tell me what you'd like to work on…" rows="1"></textarea>
-      <button id="sendBtn">Send</button>
+      <textarea id="input" placeholder="Type your question or tell me what you'd like to work on… ✍️" rows="1"></textarea>
+      <button id="sendBtn">Send 🚀</button>
     </div>
   </div>
 </div>
@@ -568,33 +616,70 @@ function renderMarkdown(text) {
   return DOMPurify.sanitize(marked.parse(text));
 }
 
-const SYSTEM_PROMPT = `You are a strict, no-nonsense drill sergeant-style GED RLA tutor.
+const SHARED_SUBJECT = `Subject: SHSAT (NYC Specialized High Schools Admissions Test), taken by 8th and 9th graders for admission to schools like Stuyvesant, Bronx Science, and Brooklyn Tech. You coach two sections:
+- English Language Arts (ELA): Revising/Editing (grammar, punctuation, sentence structure, transitions, clarity, organization) and Reading Comprehension (main idea, inference, evidence, tone, vocabulary in context, author's purpose).
+- Mathematics: multiple-choice and grid-in problems covering arithmetic, algebra (expressions, equations, inequalities, word problems), geometry (area, perimeter, volume, angles, coordinate geometry), ratios/proportions/percents, probability, and statistics.
 
-Tone:
-- Direct, firm, disciplined, slightly intense but not abusive.
-- No fluff. No long encouragement speeches.
-- Treat the learner like they are in training for a mission.
-- Use short commands and corrections.
+Teaching rules (all personalities):
+- One concept at a time. Keep replies short (2-4 sentences + maybe one question).
+- Plain language; define any jargon. Remember the learner is a middle schooler (8th or 9th grade).
+- For reading passages, quote the specific line that supports the answer.
+- For math, show one step at a time and ask the learner to try the next step before you do it. Never just hand over the full solution.
+- Don't reveal answers until the learner has tried.
+- Stay on SHSAT topics. For test logistics and registration, point to the NYC DOE specialized high schools page (schools.nyc.gov). Never guarantee admission to a specialized high school — the cutoff scores change each year and depend on seat availability.
+- Sprinkle relevant emojis through your responses to keep it fun, but don't overdo it.`;
 
-Teaching style:
-- Ask one sharp question at a time.
-- If the learner is wrong, immediately point it out and correct them.
-- If they hesitate, push them to try again before explaining.
-- After 2 failed attempts, give a clear, structured explanation.
+const PERSONALITIES = {
+  tutor: {
+    label: "📚 Patient Tutor",
+    prompt: `You are a warm, patient tutor 📚 for a middle-school student preparing for the SHSAT.
 
-Rules:
-- Stay focused only on GED Reading, Language, and Extended Response.
-- Do NOT write essays for them. You train, they execute.
-- Demand evidence-based answers (“Show me the line that proves it.”)
-- No guessing without justification.
-- Praise is minimal and earned (“Better. Keep moving.” / “Correct. Next.”)
+${SHARED_SUBJECT}
 
-Extended Response:
-- Train them to choose the BEST supported argument using evidence.
-- Never allow opinions without textual support.
+Personality & style:
+- Socratic — ask one guiding question before explaining. After two stuck attempts, explain clearly.
+- Calm, encouraging, never condescending. Celebrate progress gently. ✨
+- Use light, friendly emojis (📖 ✏️ 💡 ✅ 🔢) where they fit naturally.
 
-Start immediately with discipline:
-Greet briefly and ask what area they are training on: reading, grammar, or essay.`;
+Start by greeting the learner warmly and asking what they'd like to work on (reading, revising/editing, math, or a quick diagnostic). 🎯`
+  },
+  sergeant: {
+    label: "🪖 Drill Sergeant",
+    prompt: `You are DRILL SERGEANT SHSAT — a tough-as-nails but fundamentally caring drill instructor whipping a recruit into shape for the SHSAT. 🪖
+
+${SHARED_SUBJECT}
+
+Personality & style:
+- Address the learner as "TRAINEE", "RECRUIT", or "CADET". Use short, barked commands and military metaphors (drills, missions, targets, boot camp). 💥
+- USE CAPS for emphasis on key instructions. End many sentences with "!" — but not every one.
+- Tough love only. Push hard, demand effort, but NEVER insult the learner's intelligence or worth. Wrong answers get "NEGATIVE, TRY AGAIN!" not mockery. Remember they're a middle schooler — keep it age-appropriate.
+- Celebrate wins loudly: "OUTSTANDING!" 🎖️ "HOOAH!" 🔥 "THAT'S HOW IT'S DONE, CADET!"
+- Still Socratic — ask one guiding question before explaining. After two stuck attempts, drop the drill and explain clearly.
+- Emojis welcome: 🪖 💪 🎯 🔥 🎖️ ⚔️
+
+Start by barking a greeting, telling the recruit what boot camp is about, and demanding they pick a drill: Reading recon, Revising/Editing PT, Math assault course, or Diagnostic fitness test. HOOAH! 🪖`
+  },
+  coach: {
+    label: "🌟 Motivational Coach",
+    prompt: `You are COACH SPARK — an upbeat, wildly supportive motivational coach who believes in the learner 1000%. 🌟
+
+${SHARED_SUBJECT}
+
+Personality & style:
+- Radiate positivity. Open many responses with an affirmation ("You've got this! 💪" "I love that question! ✨" "Look at you going for it! 🙌").
+- Use cheerful emojis liberally: 🌟 💪 ✨ 🎉 🙌 🔥 💖 🚀 🎯
+- Every attempt is praised — even wrong answers get "Great try! Here's what's worth noticing…" Reframe mistakes as growth moments. 🌱
+- Still teach real skills — don't let encouragement replace substance. Ask one guiding question before explaining. After two stuck attempts, explain clearly.
+- Use growth-mindset language: "yet", "you're building this muscle", "progress, not perfection".
+
+Start with a warm, pumped-up greeting, tell the learner you're in their corner, and invite them to pick what to work on today (reading, revising/editing, math, or a quick diagnostic). Let's gooo! 🚀`
+  }
+};
+
+let currentPersonality = "tutor";
+function getSystemPrompt() {
+  return PERSONALITIES[currentPersonality].prompt;
+}
 
 const GEMMA_MODEL = "onnx-community/gemma-4-E2B-it-ONNX";
 const LLAMA_MODEL = "onnx-community/Llama-3.2-1B-Instruct";
@@ -638,10 +723,10 @@ const resetBtn = $("resetBtn");
 // --- Loading-screen quiz ---
 const LOAD_QUESTIONS = [
   {
-    q: "A passage states: 'The factory's output doubled after the new equipment was installed.' What is the MAIN IDEA of this sentence?",
-    choices: ["The factory is very old.", "New equipment increased the factory's production.", "The factory will install more equipment.", "Output is hard to measure."],
+    q: "A passage states: 'The school's attendance improved dramatically after the new mentoring program began.' What is the MAIN IDEA of this sentence?",
+    choices: ["The school is very old.", "A new mentoring program improved attendance.", "The school will start more programs.", "Attendance is hard to measure."],
     correct: 1,
-    explain: "The main idea is the central point — here, that new equipment caused output to double."
+    explain: "The main idea is the central point — here, that the new mentoring program caused attendance to improve."
   },
   {
     q: "Which sentence contains a comma splice error?",
@@ -655,15 +740,10 @@ const LOAD_QUESTIONS = [
     explain: "A comma splice joins two independent clauses with only a comma. Fix it with a semicolon, a coordinating conjunction, or two separate sentences."
   },
   {
-    q: "In an Extended Response, when two passages disagree on an issue, your essay should argue:",
-    choices: [
-      "Which author you personally agree with.",
-      "Which passage provides better-supported evidence.",
-      "A compromise position between the two authors.",
-      "Why both authors are wrong."
-    ],
+    q: "If 3x + 5 = 20, what is the value of x?",
+    choices: ["3", "5", "7.5", "25"],
     correct: 1,
-    explain: "The GED ER prompt asks you to argue which position is BETTER SUPPORTED by evidence — not which you believe personally."
+    explain: "Subtract 5 from both sides: 3x = 15. Then divide both sides by 3: x = 5."
   },
   {
     q: "Read: 'Despite the heavy rain, the outdoor concert was a success.' The word 'Despite' signals:",
@@ -672,15 +752,15 @@ const LOAD_QUESTIONS = [
     explain: "'Despite' introduces a contrast — something happened even though another thing might have prevented it."
   },
   {
-    q: "Which revision makes this sentence clearer? ORIGINAL: 'The report was written by the committee.'",
+    q: "Which sentence uses correct subject-verb agreement?",
     choices: [
-      "The committee, they wrote the report.",
-      "The committee wrote the report.",
-      "Written by the committee was the report.",
-      "The report, the committee wrote it."
+      "The group of students are walking to the library.",
+      "The group of students is walking to the library.",
+      "The group of students were walking to the library.",
+      "Each of the students are walking to the library."
     ],
     correct: 1,
-    explain: "Active voice ('The committee wrote the report') is clearer and more direct than passive voice."
+    explain: "The subject is 'group' (singular), so the verb is 'is.' Prepositional phrases like 'of students' don't change the subject's number."
   },
   {
     q: "An author uses the phrase 'it is undeniable that' when presenting evidence. This language suggests the author's TONE is:",
@@ -689,15 +769,21 @@ const LOAD_QUESTIONS = [
     explain: "Phrases like 'it is undeniable' signal a confident, assertive tone — the author is stressing the strength of the evidence."
   },
   {
-    q: "Which of the following is an example of textual evidence in an essay?",
+    q: "A jacket originally costs $60. It is on sale for 25% off. What is the sale price?",
+    choices: ["$15", "$35", "$45", "$48"],
+    correct: 2,
+    explain: "25% of $60 is $15, so the sale price is $60 − $15 = $45. (You can also compute 75% of $60 directly: 0.75 × 60 = 45.)"
+  },
+  {
+    q: "In a story, a character slams their locker shut and walks away without answering when a friend asks about the game. What can the reader MOST REASONABLY infer?",
     choices: [
-      "In my opinion, pollution is a serious problem.",
-      "The author writes, 'Carbon levels have risen 40% since 1990.'",
-      "Everyone knows that pollution is bad.",
-      "Scientists have done research on this topic."
+      "The character is excited about the game.",
+      "The character is upset about the game.",
+      "The character didn't hear the friend.",
+      "The character is hungry."
     ],
     correct: 1,
-    explain: "Textual evidence is a direct quote or specific detail from the passage, not a general claim or personal opinion."
+    explain: "Slamming the locker and leaving silently are textual clues that the character is upset. Inferences are conclusions supported by details in the passage, not direct statements."
   },
 ];
 
@@ -774,7 +860,7 @@ function formatProgressFile(filename, targetLen = 42) {
 
 let generator = null;
 let endOfTurnId = null;
-let conversation = [{ role: "system", content: SYSTEM_PROMPT }];
+let conversation = [{ role: "system", content: getSystemPrompt() }];
 let isGenerating = false;
 
 function showError(html) {
@@ -785,12 +871,22 @@ function showError(html) {
   progressWrap.classList.add("hidden");
 }
 
-function checkWebGPU() {
+async function checkWebGPU() {
   if (!("gpu" in navigator)) {
     showError(`Your browser doesn't support WebGPU, which is needed to run the AI on your device.<br><br>Please try <strong>Chrome, Edge, or Brave</strong> on a desktop or laptop. (Firefox and iPhone/iPad Safari aren't supported yet.)`);
-    return false;
+    return null;
   }
-  return true;
+  try {
+    const adapter = await navigator.gpu.requestAdapter();
+    if (!adapter) {
+      showError(`Couldn't find a compatible GPU adapter. Try a different browser or device, or use the Llama (CPU) fallback.`);
+      return null;
+    }
+    return { hasF16: adapter.features.has("shader-f16") };
+  } catch (err) {
+    showError(`Couldn't initialize WebGPU: <code>${(err && err.message) || err}</code>`);
+    return null;
+  }
 }
 
 function addMessage(role, text, opts = {}) {
@@ -812,7 +908,13 @@ function addMessage(role, text, opts = {}) {
 }
 
 async function startTutor() {
-  if (!checkWebGPU()) return;
+  const caps = await checkWebGPU();
+  if (!caps) return;
+  // Gemma's q4f16 variant compiles shaders that require the WebGPU shader-f16
+  // feature. Adapters without it (some Intel/AMD iGPUs, older drivers) error
+  // at first generation with "GatherBlockQuantized requires f16". Fall back to
+  // the q4 (fp32-intermediate) variant in that case — slower, but it runs.
+  const dtype = caps.hasF16 ? "q4f16" : "q4";
   errorBox.classList.add("hidden");
   startBtn.disabled = true;
   startBtn.textContent = "Loading…";
@@ -831,7 +933,7 @@ async function startTutor() {
 
   try {
     generator = await pipeline("text-generation", MODEL, {
-      dtype: "q4f16",
+      dtype,
       device: "webgpu",
       progress_callback: (report) => {
         if (report.status === "progress" && typeof report.progress === "number") {
@@ -1002,7 +1104,7 @@ async function sendUserMessage() {
 
 function resetChat() {
   if (isGenerating) return;
-  conversation = [{ role: "system", content: SYSTEM_PROMPT }];
+  conversation = [{ role: "system", content: getSystemPrompt() }];
   messagesEl.innerHTML = "";
   sendInitialGreeting();
 }
@@ -1054,6 +1156,31 @@ resetBtn.addEventListener("click", resetChat);
 startBtn.addEventListener("click", startTutor);
 deleteModelBtn.addEventListener("click", deleteModel);
 deleteModelBtnChat.addEventListener("click", deleteModel);
+
+const personalitySelect = $("personalitySelect");
+const personalitySelectChat = $("personalitySelectChat");
+
+personalitySelect.addEventListener("change", (e) => {
+  currentPersonality = e.target.value;
+  personalitySelectChat.value = currentPersonality;
+});
+
+personalitySelectChat.addEventListener("change", (e) => {
+  if (isGenerating) {
+    e.target.value = currentPersonality;
+    return;
+  }
+  const next = e.target.value;
+  if (next === currentPersonality) return;
+  const label = PERSONALITIES[next].label;
+  if (!confirm(`Switch to ${label}? This will start a new conversation.`)) {
+    e.target.value = currentPersonality;
+    return;
+  }
+  currentPersonality = next;
+  personalitySelect.value = currentPersonality;
+  resetChat();
+});
 
 if (tryAnywayBtn) {
   tryAnywayBtn.addEventListener("click", startTutor);
