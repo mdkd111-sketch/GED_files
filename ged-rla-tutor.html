@@ -867,12 +867,22 @@ function showError(html) {
   progressWrap.classList.add("hidden");
 }
 
-function checkWebGPU() {
+async function checkWebGPU() {
   if (!("gpu" in navigator)) {
     showError(`Your browser doesn't support WebGPU, which is needed to run the AI on your device.<br><br>Please try <strong>Chrome, Edge, or Brave</strong> on a desktop or laptop. (Firefox and iPhone/iPad Safari aren't supported yet.)`);
-    return false;
+    return null;
   }
-  return true;
+  try {
+    const adapter = await navigator.gpu.requestAdapter();
+    if (!adapter) {
+      showError(`Couldn't find a compatible GPU adapter. Try a different browser or device, or use the Llama (CPU) fallback.`);
+      return null;
+    }
+    return { hasF16: adapter.features.has("shader-f16") };
+  } catch (err) {
+    showError(`Couldn't initialize WebGPU: <code>${(err && err.message) || err}</code>`);
+    return null;
+  }
 }
 
 function addMessage(role, text, opts = {}) {
@@ -894,7 +904,13 @@ function addMessage(role, text, opts = {}) {
 }
 
 async function startTutor() {
-  if (!checkWebGPU()) return;
+  const caps = await checkWebGPU();
+  if (!caps) return;
+  // Gemma's q4f16 variant compiles shaders that require the WebGPU shader-f16
+  // feature. Adapters without it (some Intel/AMD iGPUs, older drivers) error
+  // at first generation with "GatherBlockQuantized requires f16". Fall back to
+  // the q4 (fp32-intermediate) variant in that case — slower, but it runs.
+  const dtype = caps.hasF16 ? "q4f16" : "q4";
   errorBox.classList.add("hidden");
   startBtn.disabled = true;
   startBtn.textContent = "Loading…";
@@ -913,7 +929,7 @@ async function startTutor() {
 
   try {
     generator = await pipeline("text-generation", MODEL, {
-      dtype: "q4f16",
+      dtype,
       device: "webgpu",
       progress_callback: (report) => {
         if (report.status === "progress" && typeof report.progress === "number") {
