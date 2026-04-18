@@ -1,0 +1,786 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>GED ELA Jeopardy</title>
+<style>
+  :root {
+    --bg: #0b1437;
+    --bg-2: #0f1d5c;
+    --panel: #13246b;
+    --tile: linear-gradient(180deg, #1a3bc7 0%, #0d1f7a 100%);
+    --tile-hover: linear-gradient(180deg, #2a55e8 0%, #1530a8 100%);
+    --tile-used: #20264d;
+    --gold: #ffcc33;
+    --gold-glow: #ffdd66;
+    --text: #ffffff;
+    --muted: #b8c2e8;
+    --danger: #e04848;
+    --accent: #6cf0c7;
+  }
+
+  * { box-sizing: border-box; }
+
+  html, body {
+    margin: 0;
+    padding: 0;
+    background: radial-gradient(ellipse at top, var(--bg-2), var(--bg) 70%);
+    color: var(--text);
+    font-family: "Segoe UI", system-ui, -apple-system, Roboto, sans-serif;
+    min-height: 100vh;
+  }
+
+  .jeopardy-wrapper { max-width: 1200px; margin: 0 auto; padding: 24px 16px 48px; }
+
+  .jeopardy-wrapper header {
+    text-align: center;
+    margin-bottom: 24px;
+  }
+  .jeopardy-wrapper h1 {
+    font-family: "Impact", "Oswald", sans-serif;
+    font-size: clamp(2rem, 5vw, 3.4rem);
+    letter-spacing: 2px;
+    margin: 0;
+    color: var(--gold);
+    text-shadow: 0 0 12px rgba(255, 204, 51, 0.5), 2px 2px 0 #000;
+  }
+  .jeopardy-wrapper header p {
+    color: var(--muted);
+    margin: 8px 0 0;
+    font-size: 1rem;
+  }
+
+  .controls {
+    display: grid;
+    grid-template-columns: 2fr 1fr;
+    gap: 16px;
+    margin-bottom: 24px;
+  }
+  @media (max-width: 600px) { .controls { grid-template-columns: 1fr; } }
+
+  .panel-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 12px;
+  }
+  .panel-header h2 { margin: 0; }
+
+  .player-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 8px;
+    flex-wrap: nowrap;
+  }
+  .player-name-input {
+    background: rgba(255,255,255,0.08);
+    border: 1px solid rgba(255,204,51,0.3);
+    border-radius: 6px;
+    color: white;
+    padding: 5px 8px;
+    font-size: 0.9rem;
+    width: 100px;
+    flex-shrink: 0;
+  }
+  .player-name-input:focus { outline: none; border-color: var(--gold); }
+  .player-score-val {
+    font-family: "Impact", sans-serif;
+    font-size: 1.7rem;
+    color: var(--gold);
+    min-width: 64px;
+    text-align: center;
+    text-shadow: 0 0 8px rgba(255,204,51,0.4);
+    flex-shrink: 0;
+  }
+  .btn.xs { padding: 4px 10px; font-size: 1rem; min-width: 34px; }
+  .btn.remove { background: rgba(232,86,86,0.25); color: #e87878; border: 1px solid rgba(232,86,86,0.3); font-size: 0.8rem; padding: 4px 8px; }
+  .btn.remove:hover { background: rgba(232,86,86,0.5); color: white; }
+
+  .player-picker {
+    margin-top: 14px;
+    padding: 14px 18px;
+    background: rgba(255,255,255,0.05);
+    border-radius: 10px;
+    border: 1px solid rgba(255,204,51,0.3);
+  }
+  .player-picker.hidden { display: none; }
+  .player-picker-label {
+    margin: 0 0 10px;
+    color: var(--muted);
+    font-size: 1rem;
+  }
+  .player-picker-btns { display: flex; gap: 8px; flex-wrap: wrap; }
+
+  .panel {
+    background: var(--panel);
+    border: 1px solid rgba(255, 204, 51, 0.25);
+    border-radius: 14px;
+    padding: 16px;
+    box-shadow: 0 4px 20px rgba(0,0,0,0.35);
+  }
+  .panel h2 {
+    margin: 0 0 10px;
+    font-size: 0.95rem;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    color: var(--gold);
+  }
+  .score-row {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 14px;
+    margin-bottom: 10px;
+  }
+  .btn {
+    background: linear-gradient(180deg, #2a55e8, #1530a8);
+    color: white;
+    border: none;
+    padding: 10px 16px;
+    border-radius: 8px;
+    font-weight: 600;
+    cursor: pointer;
+    font-size: 0.95rem;
+    transition: transform 0.08s ease, filter 0.15s ease;
+  }
+  .btn:hover { filter: brightness(1.15); }
+  .btn:active { transform: translateY(1px); }
+  .btn.small { padding: 6px 12px; font-size: 1.1rem; min-width: 42px; }
+  .btn.danger { background: linear-gradient(180deg, #e85656, #a91f1f); }
+  .btn.gold { background: linear-gradient(180deg, #ffcc33, #d49a00); color: #1a1a1a; }
+  .btn-row { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; }
+
+  .board {
+    display: grid;
+    grid-template-columns: repeat(6, 1fr);
+    gap: 8px;
+    background: #000;
+    padding: 8px;
+    border-radius: 14px;
+    border: 2px solid var(--gold);
+    box-shadow: 0 8px 30px rgba(0,0,0,0.6);
+  }
+  .category {
+    background: linear-gradient(180deg, #1530a8, #0a1a60);
+    color: var(--gold);
+    padding: 14px 6px;
+    text-align: center;
+    font-weight: 700;
+    font-size: 0.85rem;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    border-radius: 8px;
+    min-height: 70px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    line-height: 1.2;
+  }
+  .cell {
+    background: var(--tile);
+    color: var(--gold);
+    font-family: "Impact", sans-serif;
+    font-size: 1.8rem;
+    text-align: center;
+    padding: 24px 6px;
+    border-radius: 8px;
+    cursor: pointer;
+    user-select: none;
+    transition: transform 0.12s ease, background 0.15s ease;
+    text-shadow: 2px 2px 0 #000;
+    min-height: 80px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .cell:hover { background: var(--tile-hover); transform: scale(1.03); }
+  .cell.used {
+    background: var(--tile-used);
+    color: transparent;
+    cursor: default;
+    transform: none;
+    text-shadow: none;
+  }
+
+  @media (max-width: 700px) {
+    .board { grid-template-columns: repeat(6, 1fr); gap: 4px; padding: 4px; }
+    .category { font-size: 0.6rem; padding: 8px 2px; min-height: 50px; }
+    .cell { font-size: 1.1rem; padding: 14px 2px; min-height: 55px; }
+  }
+
+  .modal {
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,0.75);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+    z-index: 1000;
+    backdrop-filter: blur(4px);
+  }
+  .modal.hidden { display: none; }
+  .modal-content {
+    background: linear-gradient(180deg, #15287a, #0a1440);
+    border: 2px solid var(--gold);
+    border-radius: 16px;
+    padding: 40px 48px;
+    max-width: 960px;
+    width: 100%;
+    max-height: 92vh;
+    overflow-y: auto;
+    box-shadow: 0 0 60px rgba(255,204,51,0.25);
+    animation: pop 0.25s ease;
+  }
+  @keyframes pop {
+    from { transform: scale(0.92); opacity: 0; }
+    to { transform: scale(1); opacity: 1; }
+  }
+  .modal-content h2 {
+    color: var(--gold);
+    margin: 0 0 8px;
+    font-size: 1.4rem;
+    text-transform: uppercase;
+    letter-spacing: 2px;
+  }
+  .modal-value {
+    color: var(--accent);
+    font-family: "Impact", sans-serif;
+    font-size: 2rem;
+    margin-bottom: 22px;
+  }
+  #modalQuestion {
+    font-size: 1.9rem;
+    line-height: 1.5;
+    padding: 28px 32px;
+    background: rgba(255,255,255,0.05);
+    border-radius: 12px;
+    border-left: 6px solid var(--gold);
+    margin: 0;
+  }
+  .answer-box p { font-size: 1.4rem; }
+  @media (max-width: 700px) {
+    .modal-content { padding: 22px; }
+    #modalQuestion { font-size: 1.2rem; padding: 16px; }
+    .answer-box p { font-size: 1.1rem; }
+  }
+  .modal-buttons {
+    display: flex;
+    gap: 10px;
+    margin-top: 18px;
+    flex-wrap: wrap;
+  }
+  .answer-box {
+    margin-top: 16px;
+    background: rgba(108, 240, 199, 0.12);
+    border: 1px solid var(--accent);
+    border-radius: 10px;
+    padding: 14px 18px;
+  }
+  .answer-box.hidden { display: none; }
+  .answer-box h3 { margin: 0 0 6px; color: var(--accent); }
+  .answer-box p { margin: 0; font-size: 1.1rem; line-height: 1.5; }
+
+  .daily-double {
+    margin-top: 14px;
+    padding: 14px;
+    background: linear-gradient(90deg, #ffcc33, #ff8f00);
+    color: #1a1a1a;
+    border-radius: 10px;
+    font-weight: 800;
+    text-align: center;
+    font-size: 1.15rem;
+    animation: pulse 1.2s ease-in-out infinite;
+  }
+  .daily-double.hidden { display: none; }
+  @keyframes pulse {
+    0%, 100% { box-shadow: 0 0 0 rgba(255,204,51,0.6); }
+    50% { box-shadow: 0 0 30px rgba(255,204,51,0.9); }
+  }
+
+  footer {
+    text-align: center;
+    color: var(--muted);
+    margin-top: 28px;
+    font-size: 0.85rem;
+  }
+</style>
+</head>
+<body>
+
+<div class="jeopardy-wrapper">
+
+  <header>
+    <h1>📚 GED ELA JEOPARDY</h1>
+    <p>Sharpen your Reasoning Through Language Arts skills — choose a category and value to begin!</p>
+  </header>
+
+  <section class="controls">
+    <div class="panel">
+      <div class="panel-header">
+        <h2>Players</h2>
+        <button class="btn small gold" id="addPlayer">+ Add Player</button>
+      </div>
+      <div id="playerList"></div>
+      <div class="btn-row" style="margin-top:8px">
+        <button class="btn danger" id="resetAllScores">Reset All Scores</button>
+      </div>
+    </div>
+
+    <div class="panel">
+      <h2>Board</h2>
+      <div style="font-size: 0.9rem; color: var(--muted); margin-bottom: 12px; line-height:1.4;">
+        Questions are randomly drawn from a pool — reset to reshuffle.
+      </div>
+      <div class="btn-row">
+        <button class="btn gold" id="resetBoard">🔀 Reset Board</button>
+      </div>
+    </div>
+  </section>
+
+  <main>
+    <div id="board" class="board"></div>
+  </main>
+
+  <div id="modal" class="modal hidden">
+    <div class="modal-content">
+      <h2 id="modalTitle"></h2>
+      <div class="modal-value" id="modalValue"></div>
+      <p id="modalQuestion"></p>
+
+      <div id="dailyDoubleBox" class="daily-double hidden">
+        🎯 DAILY DOUBLE! Wager before revealing the answer.
+      </div>
+
+      <div class="modal-buttons">
+        <button class="btn gold" id="showAnswer">Show Answer</button>
+        <button class="btn" id="markCorrect">✅ Correct (+)</button>
+        <button class="btn danger" id="markWrong">❌ Wrong (−)</button>
+        <button class="btn" id="closeModal">Close</button>
+      </div>
+
+      <div id="playerPicker" class="player-picker hidden">
+        <p class="player-picker-label" id="pickerLabel">Who got it right?</p>
+        <div class="player-picker-btns" id="pickerBtns"></div>
+      </div>
+
+      <div id="modalAnswerBox" class="answer-box hidden">
+        <h3>✅ Answer</h3>
+        <p id="modalAnswer"></p>
+      </div>
+    </div>
+  </div>
+
+  <footer>
+    <p>GED ELA Study • Reading • Writing • Grammar • Vocabulary • Evidence</p>
+  </footer>
+
+</div>
+
+<script>
+(function() {
+  // Question pool — each category has many questions per difficulty tier.
+  // On board build/reset, one question is randomly drawn from each tier.
+  const categoryPools = [
+    {
+      name: "Main Idea",
+      tiers: {
+        100: [
+          { q: "What is the 'main idea' of a passage?", a: "The central point or most important thought the author wants to communicate." },
+          { q: "True or False: Every paragraph has exactly one main idea.", a: "True — a well-written paragraph focuses on one main idea." },
+          { q: "What is another name for a sentence that states the main idea of a paragraph?", a: "A topic sentence." }
+        ],
+        200: [
+          { q: "Where is the main idea most often found in a paragraph?", a: "In the topic sentence — usually the first or last sentence." },
+          { q: "What is a 'summary'?", a: "A short restatement of a passage's main idea and most important details in your own words." },
+          { q: "A title often hints at what part of a passage?", a: "The main idea or central topic." }
+        ],
+        300: [
+          { q: "What is the difference between a main idea and a supporting detail?", a: "The main idea is the overall point; supporting details are facts or examples that back it up." },
+          { q: "What is the 'theme' of a story?", a: "The underlying message or life lesson the story conveys." },
+          { q: "Why shouldn't your main-idea statement just be a list of details from the passage?", a: "Because a main idea is a generalization that unites the details, not a list of them." }
+        ],
+        400: [
+          { q: "If a paragraph has no clear topic sentence, how do you find the main idea?", a: "Infer it by identifying what all the details have in common." },
+          { q: "A passage compares two presidents point by point. What is likely its main idea?", a: "Something about the similarities and differences between the two presidents." },
+          { q: "How do subheadings help you find the main idea in a long article?", a: "They break content into sections, each with its own focused main idea that supports the overall one." }
+        ],
+        500: [
+          { q: "A passage describes three different harmful effects of plastic. What is the likely main idea?", a: "Plastic has significant negative impacts (on the environment, health, or wildlife)." },
+          { q: "A passage tells a personal story, then ends with a general statement about perseverance. Where is the main idea?", a: "In the concluding general statement — the story is an example that supports it." },
+          { q: "Two passages on the same topic have different main ideas. What does that tell you?", a: "The authors have different perspectives, purposes, or interpretations of the same subject." }
+        ]
+      }
+    },
+    {
+      name: "Author's Purpose",
+      tiers: {
+        100: [
+          { q: "Name the three most common author's purposes.", a: "To inform, to persuade, and to entertain." },
+          { q: "What is the author's purpose of a joke book?", a: "To entertain." },
+          { q: "What is the purpose of an instruction manual?", a: "To inform or instruct." }
+        ],
+        200: [
+          { q: "An editorial argues that a law should be changed. What is the purpose?", a: "To persuade." },
+          { q: "A biography tells the story of someone's life. What is the purpose?", a: "Mainly to inform — though it can also entertain." },
+          { q: "A campaign ad tells you to vote for a candidate. Purpose?", a: "To persuade." }
+        ],
+        300: [
+          { q: "A textbook chapter explains photosynthesis. What is the purpose?", a: "To inform (or explain)." },
+          { q: "What clue words often signal a persuasive purpose?", a: "Words like 'should,' 'must,' 'the best,' 'we need to' — opinion/value words." },
+          { q: "How is 'to describe' different from 'to inform'?", a: "Describing paints a picture using sensory details; informing gives facts and explanations." }
+        ],
+        400: [
+          { q: "How can tone help you identify author's purpose?", a: "Emotional or charged tone often signals persuasion; neutral tone signals informing." },
+          { q: "Why might an author both inform AND persuade in the same article?", a: "They want to use facts to build credibility before convincing the reader of their position." },
+          { q: "What purpose is served by loaded language ('corrupt,' 'hero,' 'disaster')?", a: "To persuade — by triggering an emotional reaction in the reader." }
+        ],
+        500: [
+          { q: "An author uses humor and exaggeration to criticize politicians. What purpose is this?", a: "To entertain while persuading — this is called satire." },
+          { q: "An author writes a 'neutral' piece but only includes sources from one side. What is the real purpose?", a: "To persuade — by presenting biased evidence disguised as information." },
+          { q: "Why is identifying an author's purpose important for a critical reader?", a: "It helps you evaluate bias and decide how much to trust the information presented." }
+        ]
+      }
+    },
+    {
+      name: "Grammar",
+      tiers: {
+        100: [
+          { q: "Fix this: 'Me and him went to the store.'", a: "'He and I went to the store.'" },
+          { q: "Which is correct: 'Their going to the store' or 'They're going to the store'?", a: "'They're going to the store' — 'they're' = 'they are.'" },
+          { q: "What punctuation ends a question?", a: "A question mark (?)." }
+        ],
+        200: [
+          { q: "What's wrong: 'The team are playing well.'", a: "'Team' is singular, so it should be 'The team is playing well.'" },
+          { q: "Fix: 'Its a sunny day.'", a: "'It's a sunny day' — 'it's' is the contraction for 'it is.'" },
+          { q: "Which is correct: 'Your welcome' or 'You're welcome'?", a: "'You're welcome.'" }
+        ],
+        300: [
+          { q: "Fix: 'Running down the street, the tree fell on Jake.'", a: "Misplaced modifier — 'As Jake was running down the street, a tree fell on him.'" },
+          { q: "What's the difference between 'affect' and 'effect'?", a: "'Affect' is usually a verb (to influence); 'effect' is usually a noun (a result)." },
+          { q: "Fix: 'The list of items are on the desk.'", a: "'The list of items IS on the desk' — the subject is 'list' (singular), not 'items.'" }
+        ],
+        400: [
+          { q: "Identify the error: 'Neither the players nor the coach are happy.'", a: "With 'neither/nor,' the verb agrees with the closer subject — 'is happy.'" },
+          { q: "Explain the difference between 'who' and 'whom.'", a: "'Who' is a subject (who called?); 'whom' is an object (to whom did you speak?)." },
+          { q: "What is a dangling modifier? Give an example.", a: "A modifier that has nothing logical to modify. Ex: 'After reading the book, the movie was disappointing.' (Who read the book?)" }
+        ],
+        500: [
+          { q: "Correct this run-on: 'I love reading it helps me relax.'", a: "'I love reading; it helps me relax.' (or use a period, or 'because')" },
+          { q: "What is parallel structure? Give a correction for: 'She likes hiking, swimming, and to bike.'", a: "Matching grammatical form. Fix: 'She likes hiking, swimming, and biking.'" },
+          { q: "Fix: 'If I was rich, I would travel.'", a: "'If I WERE rich, I would travel' — subjunctive mood for hypotheticals." }
+        ]
+      }
+    },
+    {
+      name: "Vocabulary",
+      tiers: {
+        100: [
+          { q: "What does 'infer' mean?", a: "To figure something out from evidence or clues, rather than being told directly." },
+          { q: "What does 'summarize' mean?", a: "To briefly state the main points in your own words." },
+          { q: "What is a synonym?", a: "A word that has the same or a very similar meaning as another word." }
+        ],
+        200: [
+          { q: "A word's 'connotation' is what?", a: "The emotional or cultural feeling a word carries, beyond its dictionary definition." },
+          { q: "What does 'denotation' mean?", a: "The literal, dictionary definition of a word." },
+          { q: "What is an antonym?", a: "A word that means the opposite of another word." }
+        ],
+        300: [
+          { q: "'The politician's speech was loaded with rhetoric.' What does 'rhetoric' mean here?", a: "Language designed to persuade — often implying it is showy or insincere." },
+          { q: "'He was reluctant to speak.' What does 'reluctant' mean?", a: "Unwilling or hesitant." },
+          { q: "What does the prefix 'mis-' mean? Give an example.", a: "'Wrong' or 'badly' — e.g., misplace, misunderstand, misuse." }
+        ],
+        400: [
+          { q: "What is a context clue?", a: "A hint in the surrounding text that helps you figure out a word's meaning." },
+          { q: "'Her tone was condescending.' What does 'condescending' mean?", a: "Talking down to someone as if they are inferior." },
+          { q: "The root 'bene-' means what? Give an example.", a: "'Good' — e.g., benefit, benefactor, benevolent." }
+        ],
+        500: [
+          { q: "'Her explanation was ambiguous.' What does 'ambiguous' mean?", a: "Unclear; open to more than one interpretation." },
+          { q: "What does 'ubiquitous' mean?", a: "Found or existing everywhere; widespread." },
+          { q: "The author described the policy as 'pernicious.' What does that mean?", a: "Having a harmful effect, often in a slow or hidden way." }
+        ]
+      }
+    },
+    {
+      name: "Evidence & Reasoning",
+      tiers: {
+        100: [
+          { q: "What is textual evidence?", a: "Specific words, quotes, or details from the text used to support a claim." },
+          { q: "What does it mean to 'cite' evidence?", a: "To point to or quote the specific place in the text where your evidence comes from." },
+          { q: "What is the difference between fact and opinion?", a: "A fact can be proven true or false; an opinion is a belief or judgment." }
+        ],
+        200: [
+          { q: "Which is stronger evidence: a personal opinion or a cited study?", a: "A cited study — it is based on data, not just belief." },
+          { q: "Why is a primary source usually stronger than a secondary source?", a: "Primary sources are first-hand, so nothing is lost or distorted in retelling." },
+          { q: "What is bias?", a: "A prejudice for or against something that affects how information is presented." }
+        ],
+        300: [
+          { q: "Define 'claim' in argumentative writing.", a: "A statement or position the writer is trying to prove." },
+          { q: "What is a counterclaim?", a: "An opposing argument that goes against the writer's main claim." },
+          { q: "What does 'credible' mean when evaluating a source?", a: "Trustworthy and believable — usually based on expertise, evidence, and lack of bias." }
+        ],
+        400: [
+          { q: "What is a logical fallacy? Give one example.", a: "A flaw in reasoning. Examples: ad hominem, slippery slope, straw man, false dilemma." },
+          { q: "What is an 'ad hominem' fallacy?", a: "Attacking the person making the argument instead of the argument itself." },
+          { q: "Why is an anonymous blog post usually weaker evidence than a peer-reviewed article?", a: "No accountable author, no verification process, and often no cited sources." }
+        ],
+        500: [
+          { q: "An author cites one anecdote to prove a nationwide trend. What is wrong?", a: "Hasty generalization — one example is not enough evidence to support a broad claim." },
+          { q: "Identify the fallacy: 'If we allow one exception, soon there will be no rules at all.'", a: "Slippery slope." },
+          { q: "Identify the fallacy: 'Either you support this bill, or you don't care about kids.'", a: "False dilemma (false dichotomy) — it presents only two choices when more exist." }
+        ]
+      }
+    },
+    {
+      name: "Writing Skills",
+      tiers: {
+        100: [
+          { q: "What is a thesis statement?", a: "A sentence (usually in the intro) that states the main argument or point of the essay." },
+          { q: "What is the purpose of an introduction paragraph?", a: "To hook the reader, introduce the topic, and state the thesis." },
+          { q: "What is the purpose of a conclusion paragraph?", a: "To restate the thesis, summarize key points, and leave the reader with a final thought." }
+        ],
+        200: [
+          { q: "Name the three main parts of an essay.", a: "Introduction, body, and conclusion." },
+          { q: "What should every body paragraph have?", a: "A topic sentence, supporting evidence, explanation, and a link back to the thesis." },
+          { q: "What is a 'hook' in an introduction?", a: "An attention-grabbing opening — a question, quote, statistic, or anecdote." }
+        ],
+        300: [
+          { q: "What is the purpose of a transition word like 'however' or 'therefore'?", a: "To show the relationship between ideas and guide the reader through the argument." },
+          { q: "Give three examples of transition words that signal contrast.", a: "However, although, on the other hand, nevertheless, in contrast, yet." },
+          { q: "Why is revising different from editing?", a: "Revising changes ideas/organization; editing fixes grammar, spelling, and punctuation." }
+        ],
+        400: [
+          { q: "Why is it important to address a counterargument?", a: "It strengthens your own argument by showing you've considered opposing views." },
+          { q: "What does 'audience awareness' mean in writing?", a: "Adjusting tone, vocabulary, and content based on who will read the piece." },
+          { q: "What is the difference between formal and informal writing?", a: "Formal uses standard grammar and no slang; informal may use contractions, slang, and a conversational tone." }
+        ],
+        500: [
+          { q: "On the GED Extended Response, what are the two main things you must do?", a: "Take a clear position on the issue AND support it with specific evidence from the source texts." },
+          { q: "Why is simply summarizing the source texts NOT enough on the Extended Response?", a: "You must analyze, take a position, and use evidence to argue — not just retell." },
+          { q: "What is the ideal length strategy for the GED Extended Response?", a: "4–7 well-developed paragraphs: clear thesis, 2–3 body paragraphs with evidence, address the opposing view, and a conclusion." }
+        ]
+      }
+    }
+  ];
+
+  const VALUES = [100, 200, 300, 400, 500];
+  const COLS = categoryPools.length;
+  const ROWS = VALUES.length;
+
+  const board = document.getElementById("board");
+  const modal = document.getElementById("modal");
+  const modalTitle = document.getElementById("modalTitle");
+  const modalValue = document.getElementById("modalValue");
+  const modalQuestion = document.getElementById("modalQuestion");
+  const modalAnswer = document.getElementById("modalAnswer");
+  const modalAnswerBox = document.getElementById("modalAnswerBox");
+  const dailyDoubleBox = document.getElementById("dailyDoubleBox");
+  const showAnswerBtn = document.getElementById("showAnswer");
+  const closeModalBtn = document.getElementById("closeModal");
+  const markCorrectBtn = document.getElementById("markCorrect");
+  const markWrongBtn = document.getElementById("markWrong");
+  const playerPicker = document.getElementById("playerPicker");
+  const pickerLabel = document.getElementById("pickerLabel");
+  const pickerBtns = document.getElementById("pickerBtns");
+  const playerListEl = document.getElementById("playerList");
+
+  const used = new Set();
+  let currentValue = 0;
+  let activeBoard = [];
+  let dailyDoubleIndex = 0;
+  let pendingDelta = 0; // +value or -value waiting for player selection
+
+  // ==========================
+  // PLAYER MANAGEMENT
+  // ==========================
+  let players = [{ name: "Player 1", score: 0 }];
+  let nextId = 2;
+
+  function renderPlayers() {
+    playerListEl.innerHTML = "";
+    players.forEach((p, i) => {
+      const row = document.createElement("div");
+      row.className = "player-row";
+      row.innerHTML = `
+        <input class="player-name-input" value="${p.name}" data-i="${i}" />
+        <button class="btn xs danger player-minus" data-i="${i}">−</button>
+        <span class="player-score-val" id="pscore-${i}">${p.score}</span>
+        <button class="btn xs gold player-plus" data-i="${i}">+</button>
+        ${players.length > 1 ? `<button class="btn xs remove player-remove" data-i="${i}">✕</button>` : ""}
+      `;
+      playerListEl.appendChild(row);
+    });
+
+    // Name edit
+    playerListEl.querySelectorAll(".player-name-input").forEach(inp => {
+      inp.addEventListener("input", e => {
+        players[+e.target.dataset.i].name = e.target.value || `Player ${+e.target.dataset.i + 1}`;
+      });
+    });
+    // Manual +/-
+    playerListEl.querySelectorAll(".player-plus").forEach(btn => {
+      btn.addEventListener("click", e => adjustScore(+e.currentTarget.dataset.i, 100));
+    });
+    playerListEl.querySelectorAll(".player-minus").forEach(btn => {
+      btn.addEventListener("click", e => adjustScore(+e.currentTarget.dataset.i, -100));
+    });
+    // Remove
+    playerListEl.querySelectorAll(".player-remove").forEach(btn => {
+      btn.addEventListener("click", e => {
+        players.splice(+e.currentTarget.dataset.i, 1);
+        renderPlayers();
+      });
+    });
+  }
+
+  function adjustScore(i, delta) {
+    players[i].score += delta;
+    const el = document.getElementById(`pscore-${i}`);
+    if (el) el.textContent = players[i].score;
+  }
+
+  document.getElementById("addPlayer").addEventListener("click", () => {
+    players.push({ name: `Player ${nextId++}`, score: 0 });
+    renderPlayers();
+  });
+
+  document.getElementById("resetAllScores").addEventListener("click", () => {
+    players.forEach(p => p.score = 0);
+    renderPlayers();
+  });
+
+  document.getElementById("resetBoard").addEventListener("click", () => {
+    used.clear();
+    buildBoard();
+  });
+
+  renderPlayers();
+
+  // ==========================
+  // PLAYER PICKER (modal)
+  // ==========================
+  function showPicker(delta) {
+    pendingDelta = delta;
+    pickerLabel.textContent = delta > 0 ? "Who got it right?" : "Who got it wrong?";
+    pickerBtns.innerHTML = "";
+    players.forEach((p, i) => {
+      const btn = document.createElement("button");
+      btn.className = delta > 0 ? "btn gold" : "btn danger";
+      btn.textContent = p.name || `Player ${i + 1}`;
+      btn.addEventListener("click", () => {
+        adjustScore(i, pendingDelta);
+        playerPicker.classList.add("hidden");
+        modal.classList.add("hidden");
+      });
+      pickerBtns.appendChild(btn);
+    });
+    playerPicker.classList.remove("hidden");
+  }
+
+  // ==========================
+  // BOARD
+  // ==========================
+  function randomPick(arr) {
+    return arr[Math.floor(Math.random() * arr.length)];
+  }
+
+  function buildBoard() {
+    board.innerHTML = "";
+    board.style.gridTemplateColumns = `repeat(${COLS}, 1fr)`;
+    activeBoard = [];
+    dailyDoubleIndex = Math.floor(Math.random() * (COLS * ROWS));
+
+    for (let col = 0; col < COLS; col++) {
+      const colQuestions = [];
+      for (let row = 0; row < ROWS; row++) {
+        const val = VALUES[row];
+        const pool = categoryPools[col].tiers[val];
+        const picked = randomPick(pool);
+        colQuestions.push({ value: val, q: picked.q, a: picked.a });
+      }
+      activeBoard.push(colQuestions);
+    }
+
+    categoryPools.forEach(cat => {
+      const d = document.createElement("div");
+      d.className = "category";
+      d.textContent = cat.name;
+      board.appendChild(d);
+    });
+
+    for (let row = 0; row < ROWS; row++) {
+      for (let col = 0; col < COLS; col++) {
+        const cell = document.createElement("div");
+        cell.className = "cell";
+        cell.textContent = `$${activeBoard[col][row].value}`;
+        const id = `${col}-${row}`;
+        cell.addEventListener("click", () => {
+          if (used.has(id)) return;
+          used.add(id);
+          cell.classList.add("used");
+          const qObj = activeBoard[col][row];
+          openModal(categoryPools[col].name, qObj.value, qObj.q, qObj.a, (col * ROWS + row) === dailyDoubleIndex);
+        });
+        board.appendChild(cell);
+      }
+    }
+  }
+
+  // ==========================
+  // MODAL
+  // ==========================
+  function openModal(category, value, question, answer, isDailyDouble) {
+    currentValue = value;
+    modal.classList.remove("hidden");
+    modalTitle.textContent = category;
+    modalValue.textContent = `$${value}`;
+    modalQuestion.textContent = question;
+    modalAnswer.textContent = answer;
+    modalAnswerBox.classList.add("hidden");
+    playerPicker.classList.add("hidden");
+    dailyDoubleBox.classList.toggle("hidden", !isDailyDouble);
+  }
+
+  showAnswerBtn.addEventListener("click", () => modalAnswerBox.classList.remove("hidden"));
+
+  closeModalBtn.addEventListener("click", () => {
+    playerPicker.classList.add("hidden");
+    modal.classList.add("hidden");
+  });
+
+  markCorrectBtn.addEventListener("click", () => {
+    playerPicker.classList.add("hidden");
+    if (players.length === 1) {
+      adjustScore(0, currentValue);
+      modal.classList.add("hidden");
+    } else {
+      showPicker(currentValue);
+    }
+  });
+
+  markWrongBtn.addEventListener("click", () => {
+    playerPicker.classList.add("hidden");
+    if (players.length === 1) {
+      adjustScore(0, -currentValue);
+      modal.classList.add("hidden");
+    } else {
+      showPicker(-currentValue);
+    }
+  });
+
+  modal.addEventListener("click", (e) => {
+    if (e.target === modal) {
+      playerPicker.classList.add("hidden");
+      modal.classList.add("hidden");
+    }
+  });
+
+  buildBoard();
+})();
+</script>
+
+</body>
+</html>
