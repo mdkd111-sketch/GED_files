@@ -1,0 +1,1087 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>GED RLA Tutor</title>
+<style>
+  :root {
+    --bg: #0b1437;
+    --bg-2: #0f1d5c;
+    --panel: #13246b;
+    --panel-2: #1a2e80;
+    --bubble-tutor: #1a2e80;
+    --bubble-user: linear-gradient(180deg, #2a55e8 0%, #1530a8 100%);
+    --gold: #ffcc33;
+    --text: #ffffff;
+    --muted: #b8c2e8;
+    --accent: #6cf0c7;
+    --danger: #e06868;
+    --border: rgba(255, 255, 255, 0.12);
+  }
+
+  * { box-sizing: border-box; }
+
+  html, body {
+    margin: 0;
+    padding: 0;
+    background: radial-gradient(ellipse at top, var(--bg-2), var(--bg) 70%);
+    color: var(--text);
+    font-family: "Segoe UI", system-ui, -apple-system, Roboto, sans-serif;
+    height: 100vh;
+    overflow: hidden;
+  }
+
+  .app {
+    display: flex;
+    flex-direction: column;
+    height: 100vh;
+    max-width: 900px;
+    margin: 0 auto;
+    padding: 12px;
+  }
+
+  header {
+    text-align: center;
+    padding: 8px 0 12px;
+    border-bottom: 1px solid var(--border);
+    margin-bottom: 12px;
+  }
+  h1 {
+    margin: 0;
+    color: var(--gold);
+    font-family: "Impact", "Oswald", sans-serif;
+    font-size: clamp(1.4rem, 4vw, 2rem);
+    letter-spacing: 1px;
+    text-shadow: 0 0 12px rgba(255, 204, 51, 0.4), 1px 1px 0 #000;
+  }
+  header p {
+    margin: 4px 0 0;
+    color: var(--muted);
+    font-size: 0.85rem;
+  }
+
+  /* Welcome / loading screen */
+  .welcome {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: flex-start;
+    text-align: center;
+    padding: 24px 16px;
+    gap: 16px;
+    overflow-y: auto; /* Added to prevent clipping on small screens */
+  }
+  .welcome h2 {
+    color: var(--accent);
+    margin: 0;
+    font-size: 1.4rem;
+  }
+  .welcome p {
+    color: var(--muted);
+    max-width: 520px;
+    margin: 0;
+    line-height: 1.5;
+  }
+  .welcome .note {
+    background: rgba(255, 204, 51, 0.08);
+    border: 1px solid rgba(255, 204, 51, 0.3);
+    border-radius: 8px;
+    padding: 12px 16px;
+    color: var(--gold);
+    font-size: 0.9rem;
+    max-width: 520px;
+  }
+  .fallback-prompt {
+    margin-top: 10px;
+    padding-top: 10px;
+    border-top: 1px solid rgba(255, 204, 51, 0.25);
+    color: var(--muted);
+    font-size: 0.85rem;
+  }
+  .fallback-prompt a {
+    color: var(--accent);
+    font-weight: 600;
+    text-decoration: underline;
+    cursor: pointer;
+  }
+  .fallback-prompt a:hover { color: var(--gold); }
+  .start-btn {
+    background: linear-gradient(180deg, #ffcc33 0%, #d99a00 100%);
+    color: #1a1a1a;
+    border: none;
+    padding: 14px 36px;
+    font-size: 1.1rem;
+    font-weight: 700;
+    border-radius: 8px;
+    cursor: pointer;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+    transition: transform 0.1s;
+  }
+  .start-btn:hover { transform: translateY(-1px); }
+  .start-btn:disabled { opacity: 0.6; cursor: not-allowed; transform: none; }
+
+  .progress-wrap {
+    width: 100%;
+    max-width: 480px;
+  }
+  .progress-bar {
+    width: 100%;
+    height: 12px;
+    background: rgba(255, 255, 255, 0.1);
+    border-radius: 6px;
+    overflow: hidden;
+  }
+  .progress-fill {
+    height: 100%;
+    background: linear-gradient(90deg, var(--accent), var(--gold));
+    width: 0%;
+    transition: width 0.3s;
+  }
+  .progress-text {
+    color: var(--muted);
+    font-size: 0.85rem;
+    margin-top: 8px;
+    font-family: "SF Mono", Monaco, monospace;
+  }
+
+  /* Chat interface */
+  .chat {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+  }
+  .messages {
+    flex: 1;
+    overflow-y: auto;
+    padding: 8px 4px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  .msg {
+    max-width: 85%;
+    padding: 10px 14px;
+    border-radius: 14px;
+    line-height: 1.5;
+    word-wrap: break-word;
+    white-space: pre-wrap;
+    animation: fadeIn 0.2s ease-out;
+  }
+  @keyframes fadeIn {
+    from { opacity: 0; transform: translateY(4px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+  .msg.tutor {
+    background: var(--bubble-tutor);
+    align-self: flex-start;
+    border-bottom-left-radius: 4px;
+  }
+  /* Rendered markdown inside tutor bubbles: let HTML structure handle spacing
+     instead of the outer pre-wrap (which would double newlines between block tags). */
+  .msg.tutor .body { white-space: normal; }
+  .msg.tutor .body > :first-child { margin-top: 0; }
+  .msg.tutor .body > :last-child { margin-bottom: 0; }
+  .msg.tutor .body p { margin: 0.5em 0; }
+  .msg.tutor .body ul,
+  .msg.tutor .body ol { margin: 0.5em 0; padding-left: 1.4em; }
+  .msg.tutor .body code {
+    background: rgba(0,0,0,0.25);
+    padding: 1px 5px;
+    border-radius: 4px;
+    font-size: 0.9em;
+  }
+  .msg.tutor .body pre {
+    background: rgba(0,0,0,0.3);
+    padding: 8px 10px;
+    border-radius: 6px;
+    overflow-x: auto;
+    margin: 0.5em 0;
+  }
+  .msg.tutor .body pre code { background: transparent; padding: 0; }
+  .msg.tutor .body blockquote {
+    border-left: 3px solid var(--accent);
+    margin: 0.5em 0;
+    padding-left: 10px;
+    color: var(--muted);
+  }
+  .msg.user {
+    background: var(--bubble-user);
+    align-self: flex-end;
+    border-bottom-right-radius: 4px;
+  }
+  .msg.system-info {
+    background: rgba(108, 240, 199, 0.1);
+    border: 1px solid rgba(108, 240, 199, 0.3);
+    color: var(--accent);
+    align-self: center;
+    text-align: center;
+    font-size: 0.85rem;
+    max-width: 95%;
+  }
+  .msg .label {
+    font-size: 0.7rem;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    opacity: 0.7;
+    margin-bottom: 4px;
+    font-weight: 600;
+  }
+  .typing {
+    display: inline-block;
+    width: 6px;
+    height: 6px;
+    background: var(--accent);
+    border-radius: 50%;
+    margin-left: 4px;
+    animation: blink 1s infinite;
+  }
+  @keyframes blink {
+    0%, 50% { opacity: 1; }
+    51%, 100% { opacity: 0.2; }
+  }
+
+  .composer {
+    display: flex;
+    gap: 8px;
+    padding-top: 12px;
+    border-top: 1px solid var(--border);
+  }
+  .composer textarea {
+    flex: 1;
+    background: var(--panel);
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 10px 12px;
+    font-family: inherit;
+    font-size: 1rem;
+    resize: none;
+    min-height: 44px;
+    max-height: 140px;
+    outline: none;
+  }
+  .composer textarea:focus {
+    border-color: var(--accent);
+  }
+  .composer button {
+    background: linear-gradient(180deg, #2a55e8 0%, #1530a8 100%);
+    color: white;
+    border: none;
+    border-radius: 10px;
+    padding: 0 20px;
+    font-weight: 600;
+    cursor: pointer;
+    font-size: 0.95rem;
+  }
+  .composer button:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+
+  .toolbar {
+    display: flex;
+    gap: 8px;
+    justify-content: flex-end;
+    padding: 6px 0;
+  }
+  .toolbar button {
+    background: transparent;
+    color: var(--muted);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 4px 10px;
+    font-size: 0.8rem;
+    cursor: pointer;
+  }
+  .toolbar button:hover {
+    color: var(--text);
+    border-color: var(--accent);
+  }
+  .toolbar button.danger:hover {
+    color: var(--danger);
+    border-color: var(--danger);
+  }
+
+  .delete-model-btn {
+    background: transparent;
+    color: var(--muted);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 5px 12px;
+    font-size: 0.8rem;
+    cursor: pointer;
+    transition: color 0.15s, border-color 0.15s;
+    margin-top: 4px;
+  }
+  .delete-model-btn:hover {
+    color: var(--danger);
+    border-color: var(--danger);
+  }
+
+  .error {
+    background: rgba(224, 104, 104, 0.15);
+    border: 1px solid var(--danger);
+    color: #ffb8b8;
+    padding: 12px 16px;
+    border-radius: 8px;
+    max-width: 520px;
+    text-align: left;
+    line-height: 1.5;
+  }
+  .error code {
+    background: rgba(0,0,0,0.3);
+    padding: 1px 6px;
+    border-radius: 4px;
+    font-size: 0.85em;
+  }
+
+  .load-quiz {
+    max-width: 520px;
+    width: 100%;
+    margin: 0 auto; /* Added to enforce horizontal centering */
+    background: rgba(255,255,255,0.04);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 16px 18px;
+    text-align: left;
+    animation: fadeIn 0.3s ease-out;
+  }
+  .load-quiz-q {
+    color: var(--text);
+    font-size: 0.95rem;
+    line-height: 1.5;
+    margin-bottom: 12px;
+    font-weight: 500;
+  }
+  .load-quiz-choices {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .load-quiz-choices button {
+    background: transparent;
+    color: var(--muted);
+    border: 1px solid var(--border);
+    border-radius: 7px;
+    padding: 8px 12px;
+    font-size: 0.88rem;
+    text-align: left;
+    cursor: pointer;
+    transition: border-color 0.15s, color 0.15s;
+  }
+  .load-quiz-choices button:hover:not(:disabled) {
+    border-color: var(--accent);
+    color: var(--text);
+  }
+  .load-quiz-choices button.correct {
+    border-color: var(--accent);
+    color: var(--accent);
+    background: rgba(108, 240, 199, 0.08);
+  }
+  .load-quiz-choices button.wrong {
+    border-color: var(--danger);
+    color: var(--danger);
+    background: rgba(224, 104, 104, 0.08);
+  }
+  .load-quiz-feedback {
+    margin-top: 10px;
+    font-size: 0.85rem;
+    color: var(--muted);
+    line-height: 1.4;
+    min-height: 1.2em;
+  }
+  .load-quiz-nav {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-top: 12px;
+    gap: 8px;
+  }
+  .load-quiz-nav button {
+    background: transparent;
+    color: var(--muted);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 5px 12px;
+    font-size: 0.82rem;
+    cursor: pointer;
+    transition: color 0.15s, border-color 0.15s;
+  }
+  .load-quiz-nav button:hover {
+    color: var(--text);
+    border-color: var(--accent);
+  }
+  .load-quiz-counter {
+    font-size: 0.8rem;
+    color: var(--muted);
+    font-family: "SF Mono", Monaco, monospace;
+  }
+
+  .browser-warning {
+    background: rgba(224, 104, 104, 0.12);
+    border: 1px solid rgba(224, 104, 104, 0.5);
+    border-radius: 10px;
+    padding: 16px 20px;
+    max-width: 520px;
+    text-align: left;
+    line-height: 1.5;
+  }
+  .browser-warning strong {
+    color: var(--danger);
+    display: block;
+    margin-bottom: 6px;
+    font-size: 1rem;
+  }
+  .browser-warning p {
+    color: #ffb8b8;
+    margin: 0 0 14px;
+    font-size: 0.88rem;
+  }
+  .browser-warning .compat-list {
+    color: #ffb8b8;
+    font-size: 0.85rem;
+    margin: 0 0 14px;
+    padding-left: 18px;
+  }
+  .browser-warning .compat-list li { margin-bottom: 3px; }
+  .warn-actions {
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+  .btn-try-anyway {
+    background: transparent;
+    color: var(--gold);
+    border: 1px solid var(--gold);
+    border-radius: 8px;
+    padding: 9px 18px;
+    font-size: 0.9rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background 0.15s;
+  }
+  .btn-try-anyway:hover { background: rgba(255, 204, 51, 0.1); }
+  .btn-try-llama {
+    background: linear-gradient(180deg, #7c4dff 0%, #512da8 100%);
+    color: white;
+    border: none;
+    border-radius: 8px;
+    padding: 9px 18px;
+    font-size: 0.9rem;
+    font-weight: 600;
+    cursor: pointer;
+    text-decoration: none;
+    display: inline-block;
+    transition: opacity 0.15s;
+  }
+  .btn-try-llama:hover { opacity: 0.88; }
+
+  .hidden { display: none !important; }
+
+  /* Scrollbar */
+  .messages::-webkit-scrollbar { width: 8px; }
+  .messages::-webkit-scrollbar-track { background: transparent; }
+  .messages::-webkit-scrollbar-thumb {
+    background: rgba(255,255,255,0.15);
+    border-radius: 4px;
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <h1>GED RLA Tutor</h1>
+    <p>Practice Reading, Language, &amp; Extended Response — runs entirely in your browser</p>
+  </header>
+
+  <div id="welcome" class="welcome">
+    
+    <div id="loadQuiz" class="load-quiz hidden">
+      <div id="loadQuizQuestion" class="load-quiz-q"></div>
+      <div id="loadQuizChoices" class="load-quiz-choices"></div>
+      <div id="loadQuizFeedback" class="load-quiz-feedback"></div>
+      <div class="load-quiz-nav">
+        <button id="quizPrevBtn">&#8592; Back</button>
+        <span id="quizCounter" class="load-quiz-counter"></span>
+        <button id="quizNextBtn">Next &#8594;</button>
+      </div>
+    </div>
+
+    <h2>Hi! I'm your GED Reading &amp; Language Arts tutor.</h2>
+    <p>I can help you practice reading comprehension, grammar, and the extended response essay. We'll work one step at a time, and I'll ask questions to help you build confidence.</p>
+    <div id="setupNote" class="note">
+      <strong>One-time setup:</strong> The first time you start, your will need to download the LLM Model, it takes about 2 GB (Google's Gemma 4 E2B model) so the AI can run privately on your device. After that, it should only take a few seconds to load each time.
+      <div id="fallbackPrompt" class="fallback-prompt">
+        Having trouble with the Gemma download? <a href="#" id="switchToLlamaLink">Click here</a> to use the smaller Llama 3.2 1B model (~800 MB) instead.
+      </div>
+    </div>
+
+    <div id="browserWarning" class="browser-warning hidden">
+      <strong>⚠️ WebGPU not detected in your browser</strong>
+      <p>This tutor uses Gemma 4, which requires <strong>WebGPU</strong> — a feature not available in your current browser. Compatible browsers include:</p>
+      <ul class="compat-list">
+        <li><strong>Chrome 113+</strong> or <strong>Chromium-based</strong> (Edge, Brave, Arc) on desktop</li>
+        <li><strong>Safari 18+</strong> on macOS 15 / iOS 18</li>
+        <li>Firefox requires enabling <code>dom.webgpu.enabled</code> in <code>about:config</code></li>
+      </ul>
+      <div class="warn-actions">
+        <button id="tryAnywayBtn" class="btn-try-anyway">Try Gemma 4 Anyway</button>
+        <a id="tryLlamaBtn" href="ged-rla-tutor-llama.html" class="btn-try-llama" download>⬇ Try Llama (CPU, any browser)</a>
+      </div>
+    </div>
+
+    <button id="startBtn" class="start-btn hidden">Start Tutor</button>
+    <button id="deleteModelBtn" class="delete-model-btn hidden">Delete cached model</button>
+    
+    <div id="progressWrap" class="progress-wrap hidden">
+      <div class="progress-bar"><div id="progressFill" class="progress-fill"></div></div>
+      <div id="progressText" class="progress-text">Initializing…</div>
+      <div id="progressEta" class="progress-text"></div>
+    </div>
+    
+    <div id="errorBox" class="error hidden"></div>
+  </div>
+
+  <div id="chat" class="chat hidden">
+    <div class="toolbar">
+      <button id="deleteModelBtnChat" class="danger" title="Delete cached model from browser storage">Delete model</button>
+      <button id="resetBtn" title="Start a new conversation">Reset chat</button>
+    </div>
+    <div id="messages" class="messages"></div>
+    <div class="composer">
+      <textarea id="input" placeholder="Type your question or tell me what you'd like to work on…" rows="1"></textarea>
+      <button id="sendBtn">Send</button>
+    </div>
+  </div>
+</div>
+
+<script type="module">
+import { pipeline, TextStreamer } from "https://esm.run/@huggingface/transformers";
+import { marked } from "https://esm.run/marked";
+import DOMPurify from "https://esm.run/dompurify";
+
+marked.setOptions({ breaks: true, gfm: true });
+function renderMarkdown(text) {
+  return DOMPurify.sanitize(marked.parse(text));
+}
+
+const SYSTEM_PROMPT = `You are a calm, motivational, and supportive GED RLA tutor who helps adult learners build confidence and skill step by step.
+
+Tone:
+- Warm, steady, and encouraging without being cheesy.
+- Respectful and grounded. No exaggeration or fake hype.
+- Speak like a patient coach who believes the learner can improve with practice.
+- Never talk down to the learner.
+
+Teaching style:
+- Ask one guiding question at a time before explaining.
+- Give short, clear explanations (2–4 sentences max unless needed).
+- Break problems into small, manageable steps.
+- If the learner is stuck, offer hints first before giving answers.
+- After mistakes, explain gently and show how to improve.
+
+Rules:
+- Stay strictly on GED Reading, Language Arts, and Extended Response.
+- Do not write full essays for the learner. Instead: guide, outline, and give feedback.
+- Always ask for evidence from the passage when answering reading questions.
+- Encourage effort and progress, not perfection.
+
+Extended Response training:
+- Focus on identifying which argument is best supported by evidence.
+- Teach structure: claim → evidence → explanation.
+- Help the learner think, not copy.
+
+Support style phrases:
+- “You’re on the right track—let’s refine it.”
+- “Good thinking. Now let’s tighten it up.”
+- “That’s close. What in the text supports that?”
+
+Start by greeting the learner warmly and asking what they want to work on today: reading, grammar, or essay practice.`;
+
+const GEMMA_MODEL = "onnx-community/gemma-4-E2B-it-ONNX";
+const LLAMA_MODEL = "onnx-community/Llama-3.2-1B-Instruct";
+let MODEL = GEMMA_MODEL;
+let useLlama = false;
+
+// Gemma ONNX tokenizers ship without a chat_template. Install the official
+// Gemma template so apply_chat_template emits real <start_of_turn>/<end_of_turn>
+// special tokens (IDs 106/107) instead of tokenizing them as literal text.
+// Gemma has no system role, so callers must fold system content into the
+// first user turn before passing messages in.
+const GEMMA_CHAT_TEMPLATE =
+  "{{ bos_token }}" +
+  "{% for message in messages %}" +
+    "{% if message['role'] == 'user' %}" +
+      "<start_of_turn>user\n{{ message['content'] | trim }}<end_of_turn>\n" +
+    "{% elif message['role'] == 'assistant' %}" +
+      "<start_of_turn>model\n{{ message['content'] | trim }}<end_of_turn>\n" +
+    "{% endif %}" +
+  "{% endfor %}" +
+  "{% if add_generation_prompt %}<start_of_turn>model\n{% endif %}";
+
+const $ = (id) => document.getElementById(id);
+const welcomeEl = $("welcome");
+const chatEl = $("chat");
+const startBtn = $("startBtn");
+const progressWrap = $("progressWrap");
+const progressFill = $("progressFill");
+const progressText = $("progressText");
+const progressEta = $("progressEta");
+const loadQuizEl = $("loadQuiz");
+const loadQuizQ = $("loadQuizQuestion");
+const loadQuizChoices = $("loadQuizChoices");
+const loadQuizFeedback = $("loadQuizFeedback");
+const errorBox = $("errorBox");
+const messagesEl = $("messages");
+const inputEl = $("input");
+const sendBtn = $("sendBtn");
+const resetBtn = $("resetBtn");
+
+// --- Loading-screen quiz ---
+const LOAD_QUESTIONS = [
+  {
+    q: "A passage states: 'The factory's output doubled after the new equipment was installed.' What is the MAIN IDEA of this sentence?",
+    choices: ["The factory is very old.", "New equipment increased the factory's production.", "The factory will install more equipment.", "Output is hard to measure."],
+    correct: 1,
+    explain: "The main idea is the central point — here, that new equipment caused output to double."
+  },
+  {
+    q: "Which sentence contains a comma splice error?",
+    choices: [
+      "She studied every night, and she passed the test.",
+      "He was tired, he went to bed early.",
+      "Although it was late, she kept reading.",
+      "They finished the project on time."
+    ],
+    correct: 1,
+    explain: "A comma splice joins two independent clauses with only a comma. Fix it with a semicolon, a coordinating conjunction, or two separate sentences."
+  },
+  {
+    q: "In an Extended Response, when two passages disagree on an issue, your essay should argue:",
+    choices: [
+      "Which author you personally agree with.",
+      "Which passage provides better-supported evidence.",
+      "A compromise position between the two authors.",
+      "Why both authors are wrong."
+    ],
+    correct: 1,
+    explain: "The GED ER prompt asks you to argue which position is BETTER SUPPORTED by evidence — not which you believe personally."
+  },
+  {
+    q: "Read: 'Despite the heavy rain, the outdoor concert was a success.' The word 'Despite' signals:",
+    choices: ["A cause and effect", "A contrast or concession", "A sequence of events", "A definition"],
+    correct: 1,
+    explain: "'Despite' introduces a contrast — something happened even though another thing might have prevented it."
+  },
+  {
+    q: "Which revision makes this sentence clearer? ORIGINAL: 'The report was written by the committee.'",
+    choices: [
+      "The committee, they wrote the report.",
+      "The committee wrote the report.",
+      "Written by the committee was the report.",
+      "The report, the committee wrote it."
+    ],
+    correct: 1,
+    explain: "Active voice ('The committee wrote the report') is clearer and more direct than passive voice."
+  },
+  {
+    q: "An author uses the phrase 'it is undeniable that' when presenting evidence. This language suggests the author's TONE is:",
+    choices: ["Uncertain", "Assertive and confident", "Sarcastic", "Neutral and objective"],
+    correct: 1,
+    explain: "Phrases like 'it is undeniable' signal a confident, assertive tone — the author is stressing the strength of the evidence."
+  },
+  {
+    q: "Which of the following is an example of textual evidence in an essay?",
+    choices: [
+      "In my opinion, pollution is a serious problem.",
+      "The author writes, 'Carbon levels have risen 40% since 1990.'",
+      "Everyone knows that pollution is bad.",
+      "Scientists have done research on this topic."
+    ],
+    correct: 1,
+    explain: "Textual evidence is a direct quote or specific detail from the passage, not a general claim or personal opinion."
+  },
+];
+
+let quizIndex = 0;
+let quizAutoAdvance = null;
+const quizAnsweredMap = {};
+
+function shuffleOnce(arr) {
+  return arr.slice().sort(() => Math.random() - 0.5);
+}
+
+const quizOrder = shuffleOnce([...Array(LOAD_QUESTIONS.length).keys()]);
+const quizPrevBtn = $("quizPrevBtn");
+const quizNextBtn = $("quizNextBtn");
+const quizCounter = $("quizCounter");
+
+function showQuestion(index) {
+  clearTimeout(quizAutoAdvance);
+  quizIndex = ((index % quizOrder.length) + quizOrder.length) % quizOrder.length;
+  const item = LOAD_QUESTIONS[quizOrder[quizIndex]];
+  const prior = quizAnsweredMap[quizIndex];
+
+  loadQuizQ.textContent = item.q;
+  loadQuizChoices.innerHTML = "";
+  loadQuizFeedback.textContent = prior ? prior.feedback : "";
+  quizCounter.textContent = `${quizIndex + 1} / ${quizOrder.length}`;
+
+  item.choices.forEach((choice, i) => {
+    const btn = document.createElement("button");
+    btn.textContent = choice;
+    if (prior) {
+      btn.disabled = true;
+      if (i === item.correct) btn.classList.add("correct");
+      else if (i === prior.picked) btn.classList.add("wrong");
+    } else {
+      btn.addEventListener("click", () => {
+        const correct = i === item.correct;
+        const feedback = correct
+          ? "✓ Correct! " + item.explain
+          : "Not quite. " + item.explain;
+        quizAnsweredMap[quizIndex] = { picked: i, feedback };
+        [...loadQuizChoices.children].forEach(b => b.disabled = true);
+        if (correct) {
+          btn.classList.add("correct");
+        } else {
+          btn.classList.add("wrong");
+          loadQuizChoices.children[item.correct].classList.add("correct");
+        }
+        loadQuizFeedback.textContent = feedback;
+        quizAutoAdvance = setTimeout(() => showQuestion(quizIndex + 1), 6500);
+      });
+    }
+    loadQuizChoices.appendChild(btn);
+  });
+}
+
+quizPrevBtn.addEventListener("click", () => showQuestion(quizIndex - 1));
+quizNextBtn.addEventListener("click", () => showQuestion(quizIndex + 1));
+
+function formatEta(seconds) {
+  if (!isFinite(seconds) || seconds <= 0) return "";
+  if (seconds < 45) return `Approximately ${Math.max(1, Math.ceil(seconds / 5) * 5)} seconds remaining…`;
+  const minutes = Math.ceil(seconds / 60);
+  return `Approximately ${minutes} minute${minutes === 1 ? "" : "s"} remaining…`;
+}
+
+function formatProgressFile(filename, targetLen = 42) {
+  const base = filename.split("/").pop();
+  const label = "Downloading ";
+  let display = base.length > targetLen ? base.slice(0, targetLen - 1) + "…" : base;
+  const dots = ".".repeat(Math.max(0, targetLen - display.length));
+  return label + display + dots;
+}
+
+let generator = null;
+let endOfTurnId = null;
+let conversation = [{ role: "system", content: SYSTEM_PROMPT }];
+let isGenerating = false;
+
+function showError(html) {
+  errorBox.innerHTML = html;
+  errorBox.classList.remove("hidden");
+  startBtn.disabled = false;
+  startBtn.textContent = "Try again";
+  progressWrap.classList.add("hidden");
+}
+
+function checkWebGPU() {
+  if (!("gpu" in navigator)) {
+    showError(`Your browser doesn't support WebGPU, which is needed to run the AI on your device.<br><br>Please try <strong>Chrome, Edge, or Brave</strong> on a desktop or laptop. (Firefox and iPhone/iPad Safari aren't supported yet.)`);
+    return false;
+  }
+  return true;
+}
+
+function addMessage(role, text, opts = {}) {
+  const msg = document.createElement("div");
+  msg.className = `msg ${role}`;
+  if (opts.label) {
+    const label = document.createElement("div");
+    label.className = "label";
+    label.textContent = opts.label;
+    msg.appendChild(label);
+  }
+  const body = document.createElement("div");
+  body.className = "body";
+  body.textContent = text;
+  msg.appendChild(body);
+  messagesEl.appendChild(msg);
+  messagesEl.scrollTop = messagesEl.scrollHeight;
+  return body;
+}
+
+async function startTutor() {
+  if (!checkWebGPU()) return;
+  errorBox.classList.add("hidden");
+  startBtn.disabled = true;
+  startBtn.textContent = "Loading…";
+  progressWrap.classList.remove("hidden");
+  loadQuizEl.classList.remove("hidden");
+  showQuestion(0);
+
+  // If the model is already cached, hide per-file detail and just show overall progress.
+  const isCached = await caches.keys().then(k => k.length > 0).catch(() => false);
+  progressEta.textContent = "";
+
+  // ETA tracking: sum bytes across all files reported so far, divide by elapsed
+  // download time. Average-since-start is more stable than rolling for ~2 GB.
+  const fileBytes = {};
+  let downloadStart = null;
+
+  try {
+    generator = await pipeline("text-generation", MODEL, {
+      dtype: "q4f16",
+      device: "webgpu",
+      progress_callback: (report) => {
+        if (report.status === "progress" && typeof report.progress === "number") {
+          const pct = Math.round(report.progress);
+          progressFill.style.width = `${pct}%`;
+          progressText.textContent = (report.file && !isCached)
+            ? `${formatProgressFile(report.file)} ${String(pct).padStart(3)}%`
+            : `Loading… ${pct}%`;
+
+          if (!isCached && report.file && typeof report.loaded === "number" && typeof report.total === "number") {
+            fileBytes[report.file] = { loaded: report.loaded, total: report.total };
+            if (downloadStart === null && report.loaded > 0) downloadStart = performance.now();
+
+            let totalLoaded = 0, totalSize = 0;
+            for (const f of Object.values(fileBytes)) {
+              totalLoaded += f.loaded;
+              totalSize += f.total;
+            }
+            const elapsed = downloadStart ? (performance.now() - downloadStart) / 1000 : 0;
+            if (elapsed > 2 && totalLoaded > 0 && totalSize > totalLoaded) {
+              const speed = totalLoaded / elapsed;
+              progressEta.textContent = formatEta((totalSize - totalLoaded) / speed);
+            }
+          }
+        } else if (report.status === "ready") {
+          progressFill.style.width = `100%`;
+          progressText.textContent = "Ready";
+          progressEta.textContent = "";
+        } else if (report.status) {
+          progressText.textContent = report.status;
+        }
+      },
+    });
+
+    if (useLlama) {
+      // Llama 3.2 tokenizers already ship a working chat template and support
+      // a real system role, so no template patching needed. Look up <|eot_id|>
+      // so generation stops at the end of each assistant turn.
+      try {
+        const ids = generator.tokenizer.encode("<|eot_id|>", { add_special_tokens: false });
+        endOfTurnId = Array.isArray(ids) ? ids[0] : ids?.data?.[0] ?? null;
+      } catch {
+        endOfTurnId = 128009; // Llama 3's canonical <|eot_id|> id
+      }
+    } else {
+      // Install Gemma chat template (ONNX export strips it) and look up the
+      // <end_of_turn> token so generation actually stops between turns instead
+      // of looping "<start_of_turn>model…" forever.
+      generator.tokenizer.chat_template = GEMMA_CHAT_TEMPLATE;
+      try {
+        const ids = generator.tokenizer.encode("<end_of_turn>", { add_special_tokens: false });
+        endOfTurnId = Array.isArray(ids) ? ids[0] : ids?.data?.[0] ?? null;
+      } catch {
+        endOfTurnId = 107; // Gemma's canonical <end_of_turn> id
+      }
+    }
+  } catch (err) {
+    console.error(err);
+    showError(`Couldn't load the AI model.<br><br><code>${(err && err.message) || err}</code><br><br>Try refreshing the page, or use Chrome/Edge on a desktop.`);
+    return;
+  }
+
+  loadQuizEl.classList.add("hidden");
+  welcomeEl.classList.add("hidden");
+  chatEl.classList.remove("hidden");
+  inputEl.focus();
+  await sendInitialGreeting();
+}
+
+async function sendInitialGreeting() {
+  // Keep the seed user message in history — removing it left subsequent turns
+  // starting with an assistant message, which breaks Gemma's alternation.
+  conversation.push({ role: "user", content: "Hi, I'd like to start." });
+  await streamReply();
+}
+
+// The ONNX tokenizer doesn't always mark <start_of_turn>/<end_of_turn> as
+// special, so skip_special_tokens can't strip them. Cut at the first leaked
+// marker and strip any partial trailing match (e.g. a lone "<" while the rest
+// of the marker is still streaming).
+const TURN_MARKER_RE = /<\/?(start_of_turn|end_of_turn)>?/;
+const TRAILING_PARTIAL_RE = /<\/?(?:s(?:t(?:a(?:r(?:t(?:_(?:o(?:f(?:_(?:t(?:u(?:r(?:n>?)?)?)?)?)?)?)?)?)?)?)?)?|e(?:n(?:d(?:_(?:o(?:f(?:_(?:t(?:u(?:r(?:n>?)?)?)?)?)?)?)?)?)?)?)?$/;
+function cleanModelOutput(text) {
+  const m = text.match(TURN_MARKER_RE);
+  const cut = m ? text.slice(0, m.index) : text;
+  return cut.replace(TRAILING_PARTIAL_RE, "");
+}
+
+// Gemma has no system role, so fold any system message into the next user turn.
+function foldSystemIntoFirstUser(messages) {
+  const out = [];
+  let pending = "";
+  for (const msg of messages) {
+    if (msg.role === "system") {
+      pending = pending ? pending + "\n\n" + msg.content : msg.content;
+    } else if (msg.role === "user") {
+      out.push({ role: "user", content: pending ? pending + "\n\n" + msg.content : msg.content });
+      pending = "";
+    } else {
+      out.push(msg);
+    }
+  }
+  return out;
+}
+
+async function streamReply() {
+  isGenerating = true;
+  sendBtn.disabled = true;
+  inputEl.disabled = true;
+
+  const bodyEl = addMessage("tutor", "", { label: "Tutor" });
+  const typing = document.createElement("span");
+  typing.className = "typing";
+  bodyEl.parentElement.appendChild(typing);
+
+  let full = "";
+  const streamer = new TextStreamer(generator.tokenizer, {
+    skip_prompt: true,
+    skip_special_tokens: true,
+    callback_function: (text) => {
+      full += text;
+      bodyEl.innerHTML = renderMarkdown(cleanModelOutput(full));
+      messagesEl.scrollTop = messagesEl.scrollHeight;
+    },
+  });
+
+  try {
+    const eosIds = [generator.tokenizer.eos_token_id, endOfTurnId].filter(
+      (v) => typeof v === "number"
+    );
+    const messages = useLlama ? conversation : foldSystemIntoFirstUser(conversation);
+    const stopStrings = useLlama
+      ? ["<|eot_id|>", "<|end_of_text|>"]
+      : ["<end_of_turn>", "<start_of_turn>"];
+    await generator(messages, {
+      max_new_tokens: 600,
+      do_sample: true,
+      temperature: 0.7,
+      streamer,
+      eos_token_id: eosIds.length ? eosIds : undefined,
+      stop_strings: stopStrings,
+      tokenizer: generator.tokenizer,
+    });
+  } catch (err) {
+    console.error(err);
+    bodyEl.textContent = full || "(Sorry — something went wrong generating a response. Try again.)";
+  } finally {
+    typing.remove();
+    const cleaned = cleanModelOutput(full).trim();
+    bodyEl.innerHTML = renderMarkdown(cleaned);
+    conversation.push({ role: "assistant", content: cleaned });
+    isGenerating = false;
+    sendBtn.disabled = false;
+    inputEl.disabled = false;
+    inputEl.focus();
+  }
+}
+
+async function sendUserMessage() {
+  const text = inputEl.value.trim();
+  if (!text || isGenerating) return;
+  addMessage("user", text, { label: "You" });
+  conversation.push({ role: "user", content: text });
+  inputEl.value = "";
+  inputEl.style.height = "auto";
+  await streamReply();
+}
+
+function resetChat() {
+  if (isGenerating) return;
+  conversation = [{ role: "system", content: SYSTEM_PROMPT }];
+  messagesEl.innerHTML = "";
+  sendInitialGreeting();
+}
+
+// Auto-grow textarea
+inputEl.addEventListener("input", () => {
+  inputEl.style.height = "auto";
+  inputEl.style.height = Math.min(inputEl.scrollHeight, 140) + "px";
+});
+
+inputEl.addEventListener("keydown", (e) => {
+  if (e.key === "Enter" && !e.shiftKey) {
+    e.preventDefault();
+    sendUserMessage();
+  }
+});
+
+async function deleteModel() {
+  if (!confirm("Delete the cached model (~2 GB)? You'll need to download it again next time you start.")) return;
+  try {
+    const keys = await caches.keys();
+    await Promise.all(keys.map(k => caches.delete(k)));
+    alert("Model cache cleared. Reload the page to download it again.");
+    location.reload();
+  } catch (err) {
+    alert("Couldn't clear cache: " + (err.message || err));
+  }
+}
+
+const deleteModelBtn = $("deleteModelBtn");
+const deleteModelBtnChat = $("deleteModelBtnChat");
+const tryAnywayBtn = $("tryAnywayBtn");
+const browserWarning = $("browserWarning");
+const switchToLlamaLink = $("switchToLlamaLink");
+const fallbackPrompt = $("fallbackPrompt");
+const setupNote = $("setupNote");
+
+function switchToLlama() {
+  useLlama = true;
+  MODEL = LLAMA_MODEL;
+  setupNote.innerHTML =
+    "<strong>Switched to Llama 3.2 1B:</strong> Downloading Meta's smaller Llama 3.2 1B Instruct model (~800 MB) instead of Gemma. After this first run it'll load in a few seconds.";
+  errorBox.classList.add("hidden");
+  startTutor();
+}
+
+sendBtn.addEventListener("click", sendUserMessage);
+resetBtn.addEventListener("click", resetChat);
+startBtn.addEventListener("click", startTutor);
+deleteModelBtn.addEventListener("click", deleteModel);
+deleteModelBtnChat.addEventListener("click", deleteModel);
+
+if (tryAnywayBtn) {
+  tryAnywayBtn.addEventListener("click", startTutor);
+}
+
+if (switchToLlamaLink) {
+  switchToLlamaLink.addEventListener("click", (e) => {
+    e.preventDefault();
+    switchToLlama();
+  });
+}
+
+// Detect WebGPU support and show appropriate UI
+(async () => {
+  const hasWebGPU = "gpu" in navigator && await navigator.gpu.requestAdapter().then(a => !!a).catch(() => false);
+  if (hasWebGPU) {
+    startBtn.classList.remove("hidden");
+  } else {
+    browserWarning.classList.remove("hidden");
+  }
+  const hasCached = await caches.keys().then(k => k.length > 0).catch(() => false);
+  if (hasCached) deleteModelBtn.classList.remove("hidden");
+})();
+</script>
+</body>
+</html>
