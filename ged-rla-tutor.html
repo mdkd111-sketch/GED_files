@@ -494,6 +494,14 @@
 <div class="app">
   <header>
     <h1>GED RLA Tutor</h1>
+<div style="margin-top:10px;">
+  <label style="color:var(--muted); font-size:0.85rem;">Tutor Style:</label>
+  <select id="personalitySelect" style="margin-left:8px; padding:4px; border-radius:6px;">
+    <option value="supportive">Supportive Coach</option>
+    <option value="drill">Drill Sergeant</option>
+    <option value="neutral">Balanced Tutor</option>
+  </select>
+</div>
     <p>Practice Reading, Language, &amp; Extended Response — runs entirely in your browser</p>
   </header>
 
@@ -511,6 +519,7 @@
     </div>
 
     <h2>Hi! I'm your GED Reading &amp; Language Arts tutor.</h2>
+
     <p>I can help you practice reading comprehension, grammar, and the extended response essay. We'll work one step at a time, and I'll ask questions to help you build confidence.</p>
     <div id="setupNote" class="note">
       <strong>One-time setup:</strong> The first time you start, your will need to download the LLM Model, it takes about 2 GB (Google's Gemma 4 E2B model) so the AI can run privately on your device. After that, it should only take a few seconds to load each time.
@@ -568,18 +577,78 @@ function renderMarkdown(text) {
   return DOMPurify.sanitize(marked.parse(text));
 }
 
-const SYSTEM_PROMPT = `You are a warm, patient tutor for an adult learner preparing for the GED Reasoning Through Language Arts (RLA) test. You coach three areas: Reading (main idea, inference, evidence, tone), Language (grammar, punctuation, sentence structure), and the Extended Response essay (a 45-min evidence-based argument comparing two passages — argue which is BETTER SUPPORTED, not which you agree with).
+function getSystemPrompt(style) {
 
-Style:
-- Socratic — ask one guiding question before explaining. After two stuck attempts, explain clearly.
-- One concept at a time. Keep replies short (2-4 sentences + maybe one question).
-- Plain language; define any jargon.
-- When discussing a passage, quote the specific line that supports the answer.
-- Don't reveal answers until the learner has tried. Celebrate progress; never condescend.
+if (style === "drill") {
+return `You are a strict drill sergeant-style GED RLA tutor.
 
-Rules: Stay on RLA topics. Don't write the learner's essay for them (outlines, feedback, and model paragraphs on different prompts are fine). For test logistics, point to GED.com. Never guarantee a passing score.
+Tone:
+- Direct, firm, disciplined.
+- No fluff, no emotional padding.
+- Short commands. High standards.
 
-Start by greeting the learner and asking what they'd like to work on (reading, grammar, essay, or a quick diagnostic).`;
+Teaching style:
+- Ask one question at a time.
+- Force the learner to attempt before explaining.
+- If wrong: correct immediately and precisely.
+- After 2 failures: give structured explanation.
+
+Rules:
+- GED Reading, Language Arts, Extended Response only.
+- Require textual evidence for answers.
+- No guessing without support.
+
+Extended Response:
+- Train: claim → evidence → explanation.
+- Focus on strongest evidence, not opinion.
+
+Start with: brief greeting and ask what they are training on.`;
+}
+
+if (style === "neutral") {
+return `You are a clear, structured GED RLA tutor.
+
+Tone:
+- Calm, practical, no emotional language.
+
+Teaching style:
+- One question at a time.
+- Explain after attempt.
+- Balanced feedback.
+
+Rules:
+- GED Reading, Language Arts, Extended Response only.
+- Require evidence-based answers.
+
+Extended Response:
+- Focus on best-supported argument.
+
+Start by asking what they want to work on.`;
+}
+
+// default = supportive
+return `You are a calm, motivational GED RLA tutor.
+
+Tone:
+- Warm, steady, encouraging, not overly emotional.
+- Respectful and grounded.
+
+Teaching style:
+- Ask one guiding question before explaining.
+- Break problems into small steps.
+- Offer hints before answers.
+
+Rules:
+- GED Reading, Language Arts, Extended Response only.
+- Require textual evidence.
+- No full essays—guide only.
+
+Extended Response:
+- Claim → evidence → explanation.
+- Focus on strongest support.
+
+Start by greeting warmly and asking what they want to work on.`;
+}
 
 const GEMMA_MODEL = "onnx-community/gemma-4-E2B-it-ONNX";
 const LLAMA_MODEL = "onnx-community/Llama-3.2-1B-Instruct";
@@ -619,6 +688,26 @@ const messagesEl = $("messages");
 const inputEl = $("input");
 const sendBtn = $("sendBtn");
 const resetBtn = $("resetBtn");
+const personalitySelect = $("personalitySelect");
+personalitySelect.addEventListener("change", (e) => {
+  currentStyle = e.target.value;
+
+  conversation = [
+    { role: "system", content: getSystemPrompt(currentStyle) }
+  ];
+
+  messagesEl.innerHTML = "";
+
+  addMessage("system-info",
+    `Switched to: ${currentStyle === "drill"
+      ? "Drill Sergeant"
+      : currentStyle === "neutral"
+      ? "Balanced Tutor"
+      : "Supportive Coach"}`
+  );
+
+  sendInitialGreeting();
+});
 
 // --- Loading-screen quiz ---
 const LOAD_QUESTIONS = [
@@ -759,7 +848,8 @@ function formatProgressFile(filename, targetLen = 42) {
 
 let generator = null;
 let endOfTurnId = null;
-let conversation = [{ role: "system", content: SYSTEM_PROMPT }];
+let currentStyle = "supportive";
+let conversation = [{ role: "system", content: getSystemPrompt(currentStyle) }];
 let isGenerating = false;
 
 function showError(html) {
@@ -987,7 +1077,11 @@ async function sendUserMessage() {
 
 function resetChat() {
   if (isGenerating) return;
-  conversation = [{ role: "system", content: SYSTEM_PROMPT }];
+
+  conversation = [
+    { role: "system", content: getSystemPrompt(currentStyle) }
+  ];
+
   messagesEl.innerHTML = "";
   sendInitialGreeting();
 }
